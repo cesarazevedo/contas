@@ -71,7 +71,7 @@ const parseDate = (s) => {
 const monthKey = (d) => d ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}` : '';
 const monthLabel = (y, m) => {
   const d = new Date(y, m, 1);
-  return d.toLocaleDateString('pt-BR', { month:'short', year:'2-digit' }).replace(' de ','/'');
+  return d.toLocaleDateString('pt-BR', { month:'short', year:'2-digit' }).replace(' de ', '/');
 };
 const MONTH_NAMES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho',
                      'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
