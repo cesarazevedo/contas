@@ -48,7 +48,12 @@ const fmt = (v) => new Intl.NumberFormat('pt-BR', { style:'currency', currency:'
 const fmtPct = (v) => (v || 0).toFixed(1) + '%';
 const parseVal = (s) => {
   if (typeof s === 'number') return s;
-  return parseFloat(String(s).replace(/[^\d.,-]/g,'').replace(',','.')) || 0;
+  let v = String(s).trim().replace(/[R$\s]/g,'');
+  // Formato brasileiro: 1.234,56 → 1234.56
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(v)) v = v.replace(/\./g,'').replace(',','.');
+  // Vírgula como decimal: 1234,56 → 1234.56
+  else if (/^\d+(,\d+)$/.test(v)) v = v.replace(',','.');
+  return parseFloat(v.replace(/[^\d.-]/g,'')) || 0;
 };
 const parseDate = (s) => {
   if (!s) return null;
@@ -167,19 +172,33 @@ function parseCSV(text) {
 }
 
 function normalizeLancamentos(rows) {
+  if (!rows.length) return [];
+  // Log available keys for debugging
+  console.log('[Contas] Colunas detectadas:', Object.keys(rows[0]));
   return rows.map(r => {
-    // Accept various header spellings
-    const data      = r.data || r.date || '';
-    const descricao = r.descricao || r.descricção || r.description || r.historico || '';
-    const categoria = r.categoria || r.category || '';
-    const tipo      = (r.tipo || r.type || 'Despesa');
-    const valor     = parseVal(r.valor || r.value || r.amount || 0);
-    const conta     = r.conta || r.account || '';
-    const tags      = r.tags || '';
-    const obs       = r.observacao || r.observação || r.obs || r.notes || '';
+    // Aceita variações de ortografia/idioma nas colunas
+    const data      = r.data || r.date || r.dt || r.lancamento || r.data_lancamento || '';
+    const descricao = r.descricao || r.descrição || r.descricção || r.description ||
+                      r.historico || r.histórico || r.memo || r.lancamento || r.nome || '';
+    const categoria = r.categoria || r.category || r.cat || r.grupo || r.subcategoria || '';
+    const tipo      = capitalizeFirst(r.tipo || r.type || r.natureza || 'Despesa');
+    const valor     = parseVal(r.valor || r.value || r.amount || r.quantia || r.total || 0);
+    const conta     = r.conta || r.account || r.banco || r.cartao || r.cartão || r.origem || '';
+    const tags      = r.tags || r.tag || r.etiqueta || r.marcador || '';
+    const obs       = r.observacao || r.observação || r.obs || r.notes || r.nota || r.detalhes || '';
     const d         = parseDate(data);
     return { data, descricao, categoria, tipo, valor, conta, tags, obs, _date: d };
-  }).filter(r => r._date);
+  }).filter(r => r._date && r.valor >= 0);
+}
+
+function capitalizeFirst(s) {
+  if (!s) return 'Despesa';
+  const low = s.toLowerCase().trim();
+  // Normalize common variants
+  if (['receita','entrada','credito','crédito','income','credit'].includes(low)) return 'Receita';
+  if (['despesa','saida','saída','debito','débito','expense','debit'].includes(low)) return 'Despesa';
+  if (['transferencia','transferência','transfer'].includes(low)) return 'Transferência';
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function normalizeMetas(rows) {
@@ -195,17 +214,25 @@ function normalizeMetas(rows) {
 }
 
 // ─── Fetch data ────────────────────────────────────────────────────────
+const PROXIES = [
+  (url) => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+  (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+];
+
 async function fetchCSV(url) {
-  const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(url)}`;
-  // Try direct first (works for same-origin / no-cors sheets)
+  // Try direct first
   try {
     const r = await fetch(url, { cache: 'no-cache' });
-    if (r.ok) return await r.text();
+    if (r.ok) { const t = await r.text(); if (t.trim()) return t; }
   } catch {}
-  // Fallback proxy
-  const r2 = await fetch(proxyUrl, { cache: 'no-cache' });
-  if (!r2.ok) throw new Error('Falha ao buscar dados: ' + r2.status);
-  return await r2.text();
+  // Try each proxy
+  for (const proxy of PROXIES) {
+    try {
+      const r = await fetch(proxy(url), { cache: 'no-cache' });
+      if (r.ok) { const t = await r.text(); if (t.trim()) return t; }
+    } catch {}
+  }
+  throw new Error('Não foi possível carregar a planilha. Verifique se ela está publicada como CSV.');
 }
 
 async function loadData(showLoading = true) {
@@ -213,10 +240,10 @@ async function loadData(showLoading = true) {
   const metasUrl = LS.get('metasUrl', '');
 
   if (!sheetUrl) {
-    // Load demo
     ALL_DATA  = normalizeLancamentos(parseCSV(DEMO_CSV));
     ALL_METAS = normalizeMetas(parseCSV(DEMO_METAS_CSV));
     setStatus('demo', 'Dados de demonstração');
+    render();
     return;
   }
 
@@ -225,7 +252,9 @@ async function loadData(showLoading = true) {
 
   try {
     const csv = await fetchCSV(sheetUrl);
-    ALL_DATA = normalizeLancamentos(parseCSV(csv));
+    const rawRows = parseCSV(csv);
+    ALL_DATA = normalizeLancamentos(rawRows);
+    console.log(`[Contas] ${rawRows.length} linhas brutas → ${ALL_DATA.length} lançamentos válidos`);
 
     if (metasUrl) {
       try {
@@ -1128,11 +1157,15 @@ document.getElementById('menuBtn').addEventListener('click', openSidebar);
 document.getElementById('sidebarToggle').addEventListener('click', closeSidebar);
 document.getElementById('overlay').addEventListener('click', closeSidebar);
 
+// ─── URL padrão da planilha ────────────────────────────────────────────
+const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTtFvW4E8NxZi6bPUCp0gEM4RnPh9nOs19tLm5PWM1TGSoVAYbXNNyvcjjIHkPkmmA5L_lKMyglyUn2/pub?gid=0&single=true&output=csv';
+
 // ─── LOAD SAVED PREFS ──────────────────────────────────────────────────
 function loadPrefs() {
-  const url  = LS.get('sheetUrl', '');
+  // Usa a URL padrão se ainda não houver uma salva
+  const url  = LS.get('sheetUrl', DEFAULT_SHEET_URL);
   const mUrl = LS.get('metasUrl', '');
-  if (url)  document.getElementById('sheetUrl').value = url;
+  document.getElementById('sheetUrl').value = url;
   if (mUrl) document.getElementById('metasUrl').value = mUrl;
   const name = LS.get('userName', '');
   if (name) document.getElementById('userName').value = name;
