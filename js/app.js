@@ -236,7 +236,7 @@ async function fetchCSV(url) {
 }
 
 async function loadData(showLoading = true) {
-  const sheetUrl = LS.get('sheetUrl', '');
+  const sheetUrl = LS.get('sheetUrl', DEFAULT_SHEET_URL);
   const metasUrl = LS.get('metasUrl', '');
 
   if (!sheetUrl) {
@@ -269,9 +269,13 @@ async function loadData(showLoading = true) {
 
     setStatus('connected', `${ALL_DATA.length} lançamentos`);
   } catch (e) {
-    console.error(e);
+    console.error('[Contas] Erro ao carregar planilha:', e);
     setStatus('error', 'Erro na conexão');
-    showConfigMsg('Erro ao carregar dados: ' + e.message, 'error');
+    // Fallback para demo e aviso visível
+    ALL_DATA  = normalizeLancamentos(parseCSV(DEMO_CSV));
+    ALL_METAS = normalizeMetas(parseCSV(DEMO_METAS_CSV));
+    showBanner(`⚠️ Não foi possível carregar a planilha. Exibindo dados de demonstração.<br>
+      <small>Vá em <strong>Configurações</strong> e clique em <strong>Testar Conexão</strong> para diagnosticar. Erro: ${e.message}</small>`, 'warning');
   } finally {
     hideLoader();
     render();
@@ -291,6 +295,17 @@ function showLoader(msg = 'Carregando...') {
 }
 function hideLoader() {
   document.getElementById('loader')?.remove();
+}
+
+function showBanner(html, type = 'warning') {
+  document.getElementById('siteBanner')?.remove();
+  const colors = { warning: '#fef3c7:#92400e:#fde68a', error: '#fee2e2:#991b1b:#fca5a5', info: '#eff6ff:#1e40af:#bfdbfe' };
+  const [bg, fg, border] = (colors[type] || colors.warning).split(':');
+  const el = document.createElement('div');
+  el.id = 'siteBanner';
+  el.style.cssText = `background:${bg};color:${fg};border-bottom:1px solid ${border};padding:10px 24px;font-size:.82rem;line-height:1.5;display:flex;justify-content:space-between;align-items:center;gap:12px`;
+  el.innerHTML = `<span>${html}</span><button onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;font-size:1rem;color:${fg};padding:0 4px">✕</button>`;
+  document.querySelector('.main-wrapper')?.prepend(el);
 }
 
 // ─── Status ────────────────────────────────────────────────────────────
