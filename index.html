@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contas Pessoais</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+</head>
+<body>
+
+<!-- Sidebar -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="logo">
+      <span class="logo-icon">💰</span>
+      <span class="logo-text">Contas<span class="logo-accent">Pessoais</span></span>
+    </div>
+    <button class="sidebar-toggle" id="sidebarToggle" aria-label="Fechar menu">&#10005;</button>
+  </div>
+
+  <nav class="sidebar-nav">
+    <a href="#dashboard" class="nav-item active" data-page="dashboard">
+      <span class="nav-icon">⊞</span>
+      <span class="nav-label">Dashboard</span>
+    </a>
+    <a href="#lancamentos" class="nav-item" data-page="lancamentos">
+      <span class="nav-icon">↕</span>
+      <span class="nav-label">Lançamentos</span>
+    </a>
+    <a href="#relatorios" class="nav-item" data-page="relatorios">
+      <span class="nav-icon">◈</span>
+      <span class="nav-label">Relatórios</span>
+    </a>
+    <a href="#metas" class="nav-item" data-page="metas">
+      <span class="nav-icon">◎</span>
+      <span class="nav-label">Metas</span>
+    </a>
+    <a href="#configuracoes" class="nav-item" data-page="configuracoes">
+      <span class="nav-icon">⚙</span>
+      <span class="nav-label">Configurações</span>
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="sheet-status" id="sheetStatus">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Não conectado</span>
+    </div>
+  </div>
+</aside>
+
+<!-- Overlay -->
+<div class="overlay" id="overlay"></div>
+
+<!-- Main -->
+<div class="main-wrapper">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="menuBtn" aria-label="Abrir menu">&#9776;</button>
+      <h1 class="page-title" id="pageTitle">Dashboard</h1>
+    </div>
+    <div class="topbar-right">
+      <div class="period-selector">
+        <button class="btn-period" id="prevMonth">&#8249;</button>
+        <span class="period-label" id="periodLabel">—</span>
+        <button class="btn-period" id="nextMonth">&#8250;</button>
+      </div>
+      <button class="btn-primary" id="btnRefresh" title="Atualizar dados">↺ Atualizar</button>
+      <button class="btn-success" id="btnNovoLancamento">+ Lançamento</button>
+    </div>
+  </header>
+
+  <!-- Pages -->
+  <main class="content">
+
+    <!-- ═══════════════ DASHBOARD ═══════════════ -->
+    <section id="page-dashboard" class="page active">
+
+      <!-- KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-balance">
+          <div class="kpi-icon">◈</div>
+          <div class="kpi-body">
+            <span class="kpi-label">Saldo do Mês</span>
+            <span class="kpi-value" id="kpiSaldo">R$ 0,00</span>
+            <span class="kpi-sub" id="kpiSaldoSub">—</span>
+          </div>
+        </div>
+        <div class="kpi-card kpi-income">
+          <div class="kpi-icon">↑</div>
+          <div class="kpi-body">
+            <span class="kpi-label">Receitas</span>
+            <span class="kpi-value" id="kpiReceitas">R$ 0,00</span>
+            <span class="kpi-sub" id="kpiReceitasSub">—</span>
+          </div>
+        </div>
+        <div class="kpi-card kpi-expense">
+          <div class="kpi-icon">↓</div>
+          <div class="kpi-body">
+            <span class="kpi-label">Despesas</span>
+            <span class="kpi-value" id="kpiDespesas">R$ 0,00</span>
+            <span class="kpi-sub" id="kpiDespesasSub">—</span>
+          </div>
+        </div>
+        <div class="kpi-card kpi-savings">
+          <div class="kpi-icon">⊕</div>
+          <div class="kpi-body">
+            <span class="kpi-label">Taxa de Poupança</span>
+            <span class="kpi-value" id="kpiPoupanca">0%</span>
+            <span class="kpi-sub" id="kpiPoupancaSub">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Row 1 -->
+      <div class="charts-row">
+        <div class="chart-card chart-wide">
+          <div class="chart-header">
+            <h2 class="chart-title">Fluxo de Caixa — 12 meses</h2>
+          </div>
+          <div class="chart-body">
+            <canvas id="chartFluxo"></canvas>
+          </div>
+        </div>
+        <div class="chart-card chart-narrow">
+          <div class="chart-header">
+            <h2 class="chart-title">Despesas por Categoria</h2>
+          </div>
+          <div class="chart-body chart-donut-wrap">
+            <canvas id="chartCategorias"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Row 2 -->
+      <div class="charts-row">
+        <div class="chart-card chart-medium">
+          <div class="chart-header">
+            <h2 class="chart-title">Evolução Patrimonial</h2>
+          </div>
+          <div class="chart-body">
+            <canvas id="chartPatrimonio"></canvas>
+          </div>
+        </div>
+        <div class="chart-card chart-medium">
+          <div class="chart-header">
+            <h2 class="chart-title">Top Categorias do Mês</h2>
+          </div>
+          <div class="chart-body">
+            <canvas id="chartTopCat"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Transactions -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Últimos Lançamentos</h2>
+          <a href="#lancamentos" class="link-ver-todos" data-page="lancamentos">Ver todos →</a>
+        </div>
+        <div class="table-wrap">
+          <table class="table" id="tableRecentes">
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Descrição</th>
+                <th>Categoria</th>
+                <th>Conta</th>
+                <th>Tipo</th>
+                <th class="text-right">Valor</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyRecentes">
+              <tr><td colspan="6" class="empty-row">Carregando dados...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ═══════════════ LANÇAMENTOS ═══════════════ -->
+    <section id="page-lancamentos" class="page">
+
+      <div class="toolbar">
+        <div class="toolbar-filters">
+          <div class="search-wrap">
+            <span class="search-icon">⌕</span>
+            <input type="text" id="searchLanc" class="input-search" placeholder="Pesquisar lançamentos..." />
+          </div>
+          <select id="filterTipo" class="select-filter">
+            <option value="">Todos os tipos</option>
+            <option value="Receita">Receitas</option>
+            <option value="Despesa">Despesas</option>
+            <option value="Transferência">Transferências</option>
+          </select>
+          <select id="filterCategoria" class="select-filter">
+            <option value="">Todas as categorias</option>
+          </select>
+          <select id="filterConta" class="select-filter">
+            <option value="">Todas as contas</option>
+          </select>
+          <button class="btn-outline" id="btnLimparFiltros">Limpar</button>
+        </div>
+        <div class="toolbar-actions">
+          <span class="results-count" id="resultsCount">0 registros</span>
+          <button class="btn-primary" id="btnExportCSV">↓ Exportar CSV</button>
+        </div>
+      </div>
+
+      <!-- Summary bar -->
+      <div class="summary-bar" id="summaryBar">
+        <div class="summary-item">
+          <span class="summary-label">Receitas filtradas</span>
+          <span class="summary-value text-income" id="sumReceitas">R$ 0,00</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Despesas filtradas</span>
+          <span class="summary-value text-expense" id="sumDespesas">R$ 0,00</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Saldo filtrado</span>
+          <span class="summary-value" id="sumSaldo">R$ 0,00</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table class="table" id="tableLancamentos">
+            <thead>
+              <tr>
+                <th data-sort="data" class="sortable">Data <span class="sort-icon">↕</span></th>
+                <th data-sort="descricao" class="sortable">Descrição <span class="sort-icon">↕</span></th>
+                <th data-sort="categoria" class="sortable">Categoria <span class="sort-icon">↕</span></th>
+                <th data-sort="conta" class="sortable">Conta <span class="sort-icon">↕</span></th>
+                <th data-sort="tipo" class="sortable">Tipo <span class="sort-icon">↕</span></th>
+                <th data-sort="valor" class="sortable text-right">Valor <span class="sort-icon">↕</span></th>
+                <th>Tags</th>
+                <th>Obs.</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyLancamentos">
+              <tr><td colspan="8" class="empty-row">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination" id="pagination"></div>
+      </div>
+
+    </section>
+
+    <!-- ═══════════════ RELATÓRIOS ═══════════════ -->
+    <section id="page-relatorios" class="page">
+
+      <div class="report-tabs">
+        <button class="tab-btn active" data-tab="mensal">Mensal</button>
+        <button class="tab-btn" data-tab="categorias">Por Categoria</button>
+        <button class="tab-btn" data-tab="contas">Por Conta</button>
+        <button class="tab-btn" data-tab="anual">Anual</button>
+      </div>
+
+      <!-- Mensal -->
+      <div class="tab-panel active" id="tab-mensal">
+        <div class="charts-row">
+          <div class="chart-card chart-wide">
+            <div class="chart-header"><h2 class="chart-title">Receitas vs Despesas por Mês</h2></div>
+            <div class="chart-body"><canvas id="chartRelMensal"></canvas></div>
+          </div>
+          <div class="chart-card chart-narrow">
+            <div class="chart-header"><h2 class="chart-title">Resultado Acumulado</h2></div>
+            <div class="chart-body"><canvas id="chartRelAcumulado"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">Resumo Mensal</h2></div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Mês</th>
+                  <th class="text-right">Receitas</th>
+                  <th class="text-right">Despesas</th>
+                  <th class="text-right">Saldo</th>
+                  <th class="text-right">% Poupança</th>
+                  <th>Resultado</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyRelMensal"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Categorias -->
+      <div class="tab-panel" id="tab-categorias">
+        <div class="charts-row">
+          <div class="chart-card chart-medium">
+            <div class="chart-header"><h2 class="chart-title">Despesas por Categoria (Período)</h2></div>
+            <div class="chart-body chart-donut-wrap"><canvas id="chartRelCatPie"></canvas></div>
+          </div>
+          <div class="chart-card chart-medium">
+            <div class="chart-header"><h2 class="chart-title">Evolução por Categoria</h2></div>
+            <div class="chart-body"><canvas id="chartRelCatBar"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">Detalhe por Categoria</h2></div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Categoria</th>
+                  <th>Tipo</th>
+                  <th class="text-right">Total</th>
+                  <th class="text-right">% do Total</th>
+                  <th class="text-right">Média Mensal</th>
+                  <th class="text-right">Qtd. Lanç.</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyRelCat"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Por Conta -->
+      <div class="tab-panel" id="tab-contas">
+        <div class="kpi-grid" id="kpiContas"></div>
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">Extrato por Conta</h2></div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Conta</th>
+                  <th class="text-right">Entradas</th>
+                  <th class="text-right">Saídas</th>
+                  <th class="text-right">Saldo</th>
+                  <th class="text-right">Qtd. Lanç.</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyRelContas"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Anual -->
+      <div class="tab-panel" id="tab-anual">
+        <div class="charts-row">
+          <div class="chart-card" style="flex:1">
+            <div class="chart-header"><h2 class="chart-title">Heatmap de Gastos — Ano</h2></div>
+            <div class="chart-body"><canvas id="chartAnualHeat"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">Comparativo Anual por Categoria</h2></div>
+          <div class="table-wrap">
+            <table class="table" id="tableAnual">
+              <thead id="theadAnual"></thead>
+              <tbody id="tbodyAnual"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ═══════════════ METAS ═══════════════ -->
+    <section id="page-metas" class="page">
+
+      <div class="toolbar">
+        <h2 style="font-weight:600;font-size:1rem;">Acompanhamento de Metas Financeiras</h2>
+        <button class="btn-success" id="btnNovaMeta">+ Nova Meta</button>
+      </div>
+
+      <div class="goals-summary">
+        <div class="kpi-card" style="flex:1">
+          <div class="kpi-icon">◎</div>
+          <div class="kpi-body">
+            <span class="kpi-label">Metas Ativas</span>
+            <span class="kpi-value" id="metasAtivas">0</span>
+          </div>
+        </div>
+        <div class="kpi-card" style="flex:1">
+          <div class="kpi-icon">✓</div>
+          <div class="kpi-body">
+            <span class="kpi-label">Metas Concluídas</span>
+            <span class="kpi-value" id="metasConcluidas">0</span>
+          </div>
+        </div>
+        <div class="kpi-card" style="flex:1">
+          <div class="kpi-icon">⊕</div>
+          <div class="kpi-body">
+            <span class="kpi-label">Total Guardado</span>
+            <span class="kpi-value" id="metasTotalGuardado">R$ 0,00</span>
+          </div>
+        </div>
+        <div class="kpi-card" style="flex:1">
+          <div class="kpi-icon">◈</div>
+          <div class="kpi-body">
+            <span class="kpi-label">Total das Metas</span>
+            <span class="kpi-value" id="metasTotalObjetivo">R$ 0,00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="goals-grid" id="goalsGrid">
+        <!-- Goals rendered by JS -->
+      </div>
+
+    </section>
+
+    <!-- ═══════════════ CONFIGURAÇÕES ═══════════════ -->
+    <section id="page-configuracoes" class="page">
+
+      <div class="config-grid">
+
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">🔗 Conectar Google Sheets</h2></div>
+          <div class="card-body">
+            <p class="config-desc">
+              Publique sua planilha no Google Sheets como CSV e cole o link abaixo.<br>
+              <strong>Como fazer:</strong> Arquivo → Compartilhar → Publicar na web → Selecione a aba "Lançamentos" → Formato CSV → Publicar.
+            </p>
+            <div class="form-group">
+              <label class="form-label">URL da Planilha (CSV)</label>
+              <input type="url" id="sheetUrl" class="form-input" placeholder="https://docs.google.com/spreadsheets/d/.../pub?output=csv" />
+              <span class="form-hint">Cole o link de publicação CSV da aba Lançamentos</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label">URL das Metas (CSV) — opcional</label>
+              <input type="url" id="metasUrl" class="form-input" placeholder="https://docs.google.com/spreadsheets/d/.../pub?gid=...&output=csv" />
+              <span class="form-hint">Cole o link de publicação CSV da aba Metas</span>
+            </div>
+            <button class="btn-primary" id="btnSalvarConfig">Salvar e Conectar</button>
+            <button class="btn-outline" id="btnTestarConexao" style="margin-left:8px">Testar Conexão</button>
+            <div id="configMsg" class="config-msg"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">📊 Estrutura da Planilha</h2></div>
+          <div class="card-body">
+            <p class="config-desc">Sua planilha deve ter as seguintes colunas <strong>na aba "Lançamentos"</strong>:</p>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>Coluna</th><th>Tipo</th><th>Exemplo</th><th>Obrigatório</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>Data</strong></td><td>Data</td><td>15/01/2025</td><td>✅</td></tr>
+                  <tr><td><strong>Descrição</strong></td><td>Texto</td><td>Supermercado Extra</td><td>✅</td></tr>
+                  <tr><td><strong>Categoria</strong></td><td>Texto</td><td>Alimentação</td><td>✅</td></tr>
+                  <tr><td><strong>Tipo</strong></td><td>Texto</td><td>Despesa</td><td>✅</td></tr>
+                  <tr><td><strong>Valor</strong></td><td>Número</td><td>350.00</td><td>✅</td></tr>
+                  <tr><td><strong>Conta</strong></td><td>Texto</td><td>Nubank</td><td>✅</td></tr>
+                  <tr><td><strong>Tags</strong></td><td>Texto</td><td>fixo,mensal</td><td>—</td></tr>
+                  <tr><td><strong>Observação</strong></td><td>Texto</td><td>Compras da semana</td><td>—</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <br>
+            <p class="config-desc">Para a aba <strong>"Metas"</strong>:</p>
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>Coluna</th><th>Tipo</th><th>Exemplo</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>Nome</strong></td><td>Texto</td><td>Reserva de emergência</td></tr>
+                  <tr><td><strong>Objetivo</strong></td><td>Número</td><td>20000.00</td></tr>
+                  <tr><td><strong>Guardado</strong></td><td>Número</td><td>8500.00</td></tr>
+                  <tr><td><strong>Prazo</strong></td><td>Data</td><td>31/12/2025</td></tr>
+                  <tr><td><strong>Categoria</strong></td><td>Texto</td><td>Poupança</td></tr>
+                  <tr><td><strong>Ícone</strong></td><td>Emoji</td><td>🏠</td></tr>
+                  <tr><td><strong>Cor</strong></td><td>Hex</td><td>#4f8ef7</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">⚙️ Preferências</h2></div>
+          <div class="card-body">
+            <div class="form-group">
+              <label class="form-label">Nome do usuário</label>
+              <input type="text" id="userName" class="form-input" placeholder="Seu nome" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Moeda</label>
+              <select id="currency" class="form-input">
+                <option value="BRL">R$ — Real Brasileiro</option>
+                <option value="USD">$ — Dólar Americano</option>
+                <option value="EUR">€ — Euro</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Mês inicial do ano financeiro</label>
+              <select id="startMonth" class="form-input">
+                <option value="0">Janeiro</option>
+                <option value="1">Fevereiro</option>
+                <option value="2">Março</option>
+              </select>
+            </div>
+            <button class="btn-primary" id="btnSalvarPrefs">Salvar Preferências</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">📥 Modelo de Planilha</h2></div>
+          <div class="card-body">
+            <p class="config-desc">
+              Baixe o modelo CSV de exemplo com lançamentos demonstrativos para começar rapidamente.
+            </p>
+            <button class="btn-primary" id="btnDownloadModelo">↓ Baixar modelo CSV (Lançamentos)</button>
+            <br><br>
+            <button class="btn-outline" id="btnDownloadMetas">↓ Baixar modelo CSV (Metas)</button>
+            <br><br>
+            <button class="btn-outline" id="btnCarregarDemo">⊕ Carregar dados de demonstração</button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Modal: Novo Lançamento -->
+<div class="modal-backdrop" id="modalLancamento">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 class="modal-title" id="modalLancTitle">Novo Lançamento</h3>
+      <button class="modal-close" id="closeLanc">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Data *</label>
+          <input type="date" id="lancData" class="form-input" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tipo *</label>
+          <select id="lancTipo" class="form-input">
+            <option value="Despesa">Despesa</option>
+            <option value="Receita">Receita</option>
+            <option value="Transferência">Transferência</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Descrição *</label>
+        <input type="text" id="lancDescricao" class="form-input" placeholder="Ex: Supermercado Extra" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Categoria *</label>
+          <input type="text" id="lancCategoria" class="form-input" list="catList" placeholder="Ex: Alimentação" />
+          <datalist id="catList"></datalist>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Conta *</label>
+          <input type="text" id="lancConta" class="form-input" list="contaList" placeholder="Ex: Nubank" />
+          <datalist id="contaList"></datalist>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Valor (R$) *</label>
+          <input type="number" id="lancValor" class="form-input" placeholder="0,00" min="0" step="0.01" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tags</label>
+          <input type="text" id="lancTags" class="form-input" placeholder="fixo,mensal (separado por vírgula)" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Observação</label>
+        <textarea id="lancObs" class="form-input" rows="2" placeholder="Detalhes adicionais..."></textarea>
+      </div>
+      <div class="modal-notice">
+        <strong>ℹ️ Nota:</strong> Este formulário gera uma linha CSV para você copiar e colar na sua planilha Google Sheets.
+      </div>
+      <div class="form-group" id="csvOutputGroup" style="display:none">
+        <label class="form-label">Linha CSV gerada (copie para sua planilha):</label>
+        <textarea id="csvOutput" class="form-input csv-output" rows="3" readonly></textarea>
+        <button class="btn-outline" id="btnCopiarCSV" style="margin-top:6px">📋 Copiar</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" id="cancelLanc">Cancelar</button>
+      <button class="btn-primary" id="confirmLanc">Gerar CSV</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Nova Meta -->
+<div class="modal-backdrop" id="modalMeta">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 class="modal-title">Nova Meta</h3>
+      <button class="modal-close" id="closeMeta">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-notice">
+        <strong>ℹ️ Nota:</strong> Metas são salvas localmente no navegador. Para usar o Google Sheets, adicione os dados na aba "Metas" da planilha.
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="flex:2">
+          <label class="form-label">Nome da Meta *</label>
+          <input type="text" id="metaNome" class="form-input" placeholder="Ex: Reserva de emergência" />
+        </div>
+        <div class="form-group" style="flex:1">
+          <label class="form-label">Ícone</label>
+          <input type="text" id="metaIcone" class="form-input" placeholder="🏠" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Valor Objetivo (R$) *</label>
+          <input type="number" id="metaObjetivo" class="form-input" placeholder="20000" min="0" step="0.01" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Valor Guardado (R$)</label>
+          <input type="number" id="metaGuardado" class="form-input" placeholder="0" min="0" step="0.01" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Prazo</label>
+          <input type="date" id="metaPrazo" class="form-input" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Cor</label>
+          <input type="color" id="metaCor" class="form-input" value="#4f8ef7" style="height:42px;padding:4px" />
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-outline" id="cancelMeta">Cancelar</button>
+      <button class="btn-primary" id="confirmMeta">Salvar Meta</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
